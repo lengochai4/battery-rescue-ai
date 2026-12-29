@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoTo Metropolis 3D — Map Viewer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-viewport 3D Three.js City Map -->
+  <div id="viewport-3d"></div>
+
+  <!-- Minimal Top Bar -->
+  <header class="hud-topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>RoTo Metropolis 3D</h1>
+        <p class="subtitle">240m × 240m City Map · Kéo để xoay · Cuộn để zoom</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-reset-view" class="btn-ghost" type="button">Overview</button>
+      <div id="coord-readout" class="coord-badge">XY: (—, —) m</div>
+    </div>
+  </header>
+
+  <!-- Compact Map Legend -->
+  <footer class="hud-legend">
+    <span><i class="swatch" style="background:#06d6ff"></i>RoTo HQ</span>
+    <span><i class="swatch" style="background:#22c55e"></i>5 Trạm Robot (S1..S5)</span>
+    <span><i class="swatch" style="background:#f97316"></i>7 Trụ Pin (D1..D7)</span>
+    <span><i class="swatch" style="background:#ef4444"></i>8 Rào chắn (B1..B8)</span>
+    <span><i class="swatch" style="background:#38bdf8"></i>Sông &amp; 5 Cầu</span>
+    <span><i class="swatch" style="background:#16a34a"></i>3 Công viên</span>
+  </footer>
+
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
