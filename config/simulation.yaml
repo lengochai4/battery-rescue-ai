@@ -1,0 +1,23 @@
+simulation:
+  tick_seconds: 1.0
+  max_steps: 200
+
+robot:
+  default_energy: 100.0
+  low_energy_threshold: 20.0
+  movement_energy_cost_per_distance: 0.5
+  max_active_missions: 1
+
+navigation:
+  route_update_policy: higher_version_only
+  stop_on_blocked_edge: true
+
+environment:
+  traffic_factor_default: 1.0
+  allow_road_block_events: true
+  allow_accident_events: true
+  allow_traffic_jam_events: true
+
+communication:
+  retry_count: 3
+  retry_delay_seconds: 1.0
