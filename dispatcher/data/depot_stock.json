@@ -1,0 +1,45 @@
+{
+  "BATTERY_DEPOT_1": [
+    {
+      "id": "BAT-D1-01",
+      "type": "LFP_48V",
+      "soc": 96
+    },
+    {
+      "id": "BAT-D1-02",
+      "type": "NMC_60V",
+      "soc": 52
+    }
+  ],
+  "BATTERY_DEPOT_2": [
+    {
+      "id": "BAT-D2-01",
+      "type": "LFP_48V",
+      "soc": 92
+    },
+    {
+      "id": "BAT-D2-02",
+      "type": "NMC_60V",
+      "soc": 95
+    }
+  ],
+  "BATTERY_DEPOT_3": [
+    {
+      "id": "BAT-D3-01",
+      "type": "NMC_72V",
+      "soc": 98
+    },
+    {
+      "id": "BAT-D3-02",
+      "type": "LFP_48V",
+      "soc": 88
+    }
+  ],
+  "BATTERY_DEPOT_4": [
+    {
+      "id": "BAT-D4-01",
+      "type": "LFP_48V",
+      "soc": 94
+    }
+  ]
+}
