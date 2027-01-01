@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import logging
+import webbrowser
+from pathlib import Path
 
 from config.settings import load_settings
 from field_robot import (
@@ -20,9 +23,10 @@ from simulation.city_map import CITY_GRAPH, find_shortest_path
 from simulation.event_scheduler import EventScheduler
 from simulation.mock_dispatcher import MockDispatcher
 from simulation.mock_swap_station import MockSwapStation
+from simulation.visualizer import SimulationRecorder
 
 
-def run_demo() -> None:
+def run_demo(export_map: bool = False, open_browser: bool = False) -> Path | None:
     """Run multi-robot demo covering normal delivery, road block detour, and failure handover."""
     settings = load_settings()
     logging.basicConfig(
@@ -103,6 +107,8 @@ def run_demo() -> None:
         action=lambda em: em.set_road_blocked("N10", "N15", "Construction block"),
     )
 
+    recorder = SimulationRecorder(CITY_GRAPH) if export_map else None
+
     for tick in range(1, settings.simulation.max_steps + 1):
         events = scheduler.run_tick(tick, env_monitor)
         for ev in events:
@@ -114,6 +120,16 @@ def run_demo() -> None:
             f"energy={r01.energy_level:.1f} route_v={r01.route_version} "
             f"battery={r01.carried_battery_id}"
         )
+        if recorder is not None:
+            recorder.record_tick(
+                tick=tick,
+                manager=manager,
+                env_monitor=env_monitor,
+                events=events,
+                incidents_count=len(dispatcher.incidents),
+                deliveries_count=len(dispatcher.deliveries),
+                failures_count=len(dispatcher.failures),
+            )
         if statuses["R01"] == RobotStatus.COMPLETED:
             break
 
@@ -142,6 +158,27 @@ def run_demo() -> None:
     failure_msg = manager.get("R02").trigger_failure("MOTOR_FAILURE")
     print(f"R02 Failure reported: {failure_msg}")
 
+    if recorder is not None:
+        recorder.record_tick(
+            tick=len(recorder.snapshots) + 1,
+            manager=manager,
+            env_monitor=env_monitor,
+            events=["R02 MOTOR_FAILURE reported"],
+            incidents_count=len(dispatcher.incidents),
+            deliveries_count=len(dispatcher.deliveries),
+            failures_count=len(dispatcher.failures),
+        )
+        out_path = recorder.export_html(Path("logs") / "simulation_map.html")
+        print(f"2D Map visualization exported to: {out_path.resolve()}")
+        if open_browser:
+            webbrowser.open(out_path.resolve().as_uri())
+        return out_path
+    return None
+
 
 if __name__ == "__main__":
-    run_demo()
+    parser = argparse.ArgumentParser(description="Field Robot Agent simulation demo")
+    parser.add_argument("--visualize", action="store_true", help="Export 2D HTML map visualization")
+    parser.add_argument("--open", action="store_true", help="Open exported HTML map in default browser")
+    args = parser.parse_args()
+    run_demo(export_map=args.visualize or args.open, open_browser=args.open)
