@@ -3,6 +3,7 @@
 from .graph import RoadGraph
 from .pathfinding import ALGORITHMS, astar, bfs, rbfs, run_algorithm, ucs
 from .dispatcher import MissionDispatcher
+from .swap_station import SwapStationAgent
 
 __all__ = [
     "RoadGraph",
@@ -13,4 +14,5 @@ __all__ = [
     "rbfs",
     "run_algorithm",
     "MissionDispatcher",
+    "SwapStationAgent",
 ]
