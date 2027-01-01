@@ -24,21 +24,24 @@ battery-rescue-ai/
 
 > **Note:** `worlds/`, `core/`, `controllers/`, and `webapp/` are preserved untouched for the map and other team modules.
 
-## Setup
+## Setup (Conda)
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+conda create -y -n battery-rescue python=3.11
+conda activate battery-rescue
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-## Run Demo & Tests
+## Run Demo, 2D Map Visualization & Tests
 
 ```powershell
 # Run end-to-end simulation demo
 python main.py
 
+# Export interactive 2D HTML map (logs/simulation_map.html) and open in browser
+python main.py --visualize --open
+
 # Run all unit and integration tests
-pytest -q
+pytest -v
 ```
