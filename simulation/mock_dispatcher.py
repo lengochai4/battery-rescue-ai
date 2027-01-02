@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from field_robot.robot_manager import RobotManager
-from shared.enums import IncidentType
+from shared.enums import IncidentType, RobotStatus
 from shared.messages import RouteUpdate
 from simulation.city_map import find_shortest_path
 
@@ -53,7 +53,12 @@ class MockDispatcher:
 
         station_id, customer_node = self.mission_targets[mission_id]
         agent = self._robot_manager.get(robot_id)
-        target = customer_node if agent.robot.carried_battery_id else station_id
+        if agent.robot.status == RobotStatus.RETURNING_TO_STATION or agent._delivery_completed:
+            target = station_id
+        elif agent.robot.carried_battery_id:
+            target = customer_node
+        else:
+            target = station_id
 
         new_route = find_shortest_path(
             self._graph,

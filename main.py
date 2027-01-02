@@ -26,7 +26,11 @@ from simulation.mock_swap_station import MockSwapStation
 from simulation.visualizer import SimulationRecorder
 
 
-def run_demo(export_map: bool = False, open_browser: bool = False) -> Path | None:
+def run_demo(
+    export_map: bool = False,
+    open_browser: bool = False,
+    partner_flow: bool = False,
+) -> Path | None:
     """Run multi-robot demo covering normal delivery, road block detour, and failure handover."""
     settings = load_settings()
     logging.basicConfig(
@@ -53,6 +57,7 @@ def run_demo(export_map: bool = False, open_browser: bool = False) -> Path | Non
     )
     swap_port = InProcessSwapAdapter(
         handler=swap.handle_pickup_request,
+        return_handler=swap.handle_battery_return,
         retry_count=settings.communication.retry_count,
         retry_delay_seconds=0.0,
     )
@@ -93,6 +98,9 @@ def run_demo(export_map: bool = False, open_browser: bool = False) -> Path | Non
         customer_node="N20",
         battery_id="B001",
         reservation_id="RSV-001",
+        compartment_id="S01_SLOT_1",
+        require_battery_return=partner_flow,
+        return_route=list(reversed(to_customer)) if partner_flow else [],
         route=full_route,
         route_version=1,
     )
@@ -180,5 +188,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Field Robot Agent simulation demo")
     parser.add_argument("--visualize", action="store_true", help="Export 2D HTML map visualization")
     parser.add_argument("--open", action="store_true", help="Open exported HTML map in default browser")
+    parser.add_argument(
+        "--partner-flow",
+        action="store_true",
+        help="Run Swap Station partner return flow (pickup full -> deliver -> return depleted battery)",
+    )
     args = parser.parse_args()
-    run_demo(export_map=args.visualize or args.open, open_browser=args.open)
+    run_demo(
+        export_map=args.visualize or args.open,
+        open_browser=args.open,
+        partner_flow=args.partner_flow,
+    )
