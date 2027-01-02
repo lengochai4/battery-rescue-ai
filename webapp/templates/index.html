@@ -29,10 +29,22 @@
     </div>
 
     <div class="topbar-actions">
+      <button id="btn-start-mission" class="btn-primary" type="button">Start Rescue</button>
+      <button id="btn-play-pause" class="btn-ghost" type="button">Play</button>
+      <button id="btn-step-tick" class="btn-ghost" type="button">Step</button>
+      <button id="btn-reset-robots" class="btn-ghost" type="button">Reset</button>
       <button id="btn-reset-view" class="btn-ghost" type="button">Overview</button>
       <div id="coord-readout" class="coord-badge">XY: (—, —) m</div>
     </div>
   </header>
+
+  <aside class="hud-robots-panel">
+    <div class="panel-header">
+      <strong>Field Robot Agents</strong>
+      <span id="sim-tick-badge" class="tick-badge">Tick 0</span>
+    </div>
+    <div id="robot-cards"></div>
+  </aside>
 
   <!-- Compact Map Legend -->
   <footer class="hud-legend">

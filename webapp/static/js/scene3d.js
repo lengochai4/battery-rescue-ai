@@ -201,6 +201,9 @@ export class CityScene3D {
     this.fountainJets = [];
     this.barrierBeacons = [];
     this.aviationBeacons = [];
+    this.robotMeshes = {};
+    this.robotTargets = {};
+    this.routeLines = {};
 
     this._initRendererAndScene();
     this._initHoverTracker();
@@ -920,6 +923,8 @@ export class CityScene3D {
       const robotGroup = this._createRobotMesh(rb.id, colorHex);
       robotGroup.position.copy(w2t(rb.x, rb.y, 0.45));
       robotGroup.rotation.y = rb.rotation_z || 0;
+      this.robotMeshes[rb.id] = robotGroup;
+      this.robotTargets[rb.id] = robotGroup.position.clone();
       this.scene.add(robotGroup);
     }
   }
@@ -1104,8 +1109,33 @@ export class CityScene3D {
     }
   }
 
+  updateRobots(robotsState = []) {
+    for (const r of robotsState) {
+      const target = w2t(r.x, r.y, 0.45);
+      this.robotTargets[r.robot_id] = target;
+
+      if (this.routeLines[r.robot_id]) {
+        this.scene.remove(this.routeLines[r.robot_id]);
+        this.routeLines[r.robot_id].geometry.dispose();
+        delete this.routeLines[r.robot_id];
+      }
+      if (Array.isArray(r.route_coords) && r.route_coords.length >= 2) {
+        const pts = r.route_coords.map(([wx, wy]) => w2t(wx, wy, 0.9));
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+          color: ROBOT_HEX[r.robot_id] || 0x06d6ff,
+          transparent: true,
+          opacity: 0.85,
+        });
+        const line = new THREE.Line(geo, mat);
+        this.routeLines[r.robot_id] = line;
+        this.scene.add(line);
+      }
+    }
+  }
+
   // =========================================================================
-  // Render Loop (ambient environment + smooth Overview reset)
+  // Render Loop (ambient environment + smooth Overview reset + robot motion)
   // =========================================================================
   _startLoop() {
     const clock = new THREE.Clock();
@@ -1133,6 +1163,18 @@ export class CityScene3D {
       const blink = Math.sin(elapsed * 7.5) > 0 ? 2.5 : 0.4;
       for (const bm of this.barrierBeacons) {
         bm.emissiveIntensity = blink;
+      }
+
+      for (const [rid, mesh] of Object.entries(this.robotMeshes)) {
+        const target = this.robotTargets[rid];
+        if (!target) continue;
+        const dx = target.x - mesh.position.x;
+        const dz = target.z - mesh.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.05) {
+          mesh.position.lerp(target, Math.min(1, dt * 6.5));
+          mesh.rotation.y = Math.atan2(-dz, dx);
+        }
       }
 
       if (this._camTransition) {
