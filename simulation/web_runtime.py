@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from config.settings import load_settings
+from core.swap_station import BatteryType, SwapStationAgent
 from field_robot import (
     EnvironmentMonitor,
     FieldRobotAgent,
     InProcessDispatcherAdapter,
-    InProcessSwapAdapter,
     Navigator,
     RobotManager,
 )
@@ -19,7 +19,7 @@ from shared.messages import MissionAssignment
 from shared.models import Robot
 from simulation.city_map import CityMapData, find_shortest_path, load_map_data
 from simulation.mock_dispatcher import MockDispatcher
-from simulation.mock_swap_station import MockSwapStation
+from simulation.swap_station_bridge import RealSwapStationBridge
 
 
 class WebSimulationRuntime:
@@ -51,12 +51,8 @@ class WebSimulationRuntime:
         self.manager = RobotManager()
         self.dispatcher = MockDispatcher(self.map_data.graph, robot_manager=self.manager)
         self.dispatcher.blocked_edges.update(self._default_blocked)
-        self.swap = MockSwapStation(
-            valid_reservations={
-                "RSV-WEB-01": "BAT-D2-01",
-                "RSV-WEB-02": "BAT-D1-01",
-            }
-        )
+        self.swap_agent = SwapStationAgent.from_map_json(self._map_path)
+        self.swap_bridge = RealSwapStationBridge(self.swap_agent)
 
         self._disp_port = InProcessDispatcherAdapter(
             on_incident=self.dispatcher.handle_incident,
@@ -64,12 +60,7 @@ class WebSimulationRuntime:
             on_delivery=self.dispatcher.handle_delivery,
             on_failure=self.dispatcher.handle_failure,
         )
-        self._swap_port = InProcessSwapAdapter(
-            handler=self.swap.handle_pickup_request,
-            return_handler=self.swap.handle_battery_return,
-            retry_count=self._settings.communication.retry_count,
-            retry_delay_seconds=0.0,
-        )
+        self._swap_port = self.swap_bridge
 
         for rinfo in self.map_data.robots:
             robot = Robot(
@@ -115,12 +106,23 @@ class WebSimulationRuntime:
         depot_index: int = 1,
         partner_flow: bool = True,
     ) -> dict[str, Any]:
-        """Assign a rescue mission (pickup -> deliver -> optional depleted return) to robot_id."""
-        depot = self.map_data.depots[depot_index]
-        station_node = depot["access_node"]
+        """Reserve battery via SwapStationAgent CSP and assign mission to robot_id."""
+        preferred_depot = self.map_data.depots[depot_index]
         agent = self.manager.get(robot_id)
         start_node = agent.robot.position
+        mission_id = f"M-WEB-{self.tick_count + 1}"
 
+        ok, ticket, err = self.swap_bridge.reserve_battery(
+            request_id=f"REQ-{mission_id}",
+            robot_id=robot_id,
+            battery_type=BatteryType.LFP_48V,
+            min_soc=85.0,
+            preferred_stations=[preferred_depot["id"]],
+        )
+        if not ok or ticket is None:
+            return {"accepted": False, "reason": err or "NO_SUITABLE_BATTERY"}
+
+        station_node = ticket.access_node
         to_station = find_shortest_path(
             self.map_data.graph,
             start_node,
@@ -136,16 +138,15 @@ class WebSimulationRuntime:
         if not to_station or not to_customer:
             return {"accepted": False, "reason": "NO_REACHABLE_ROUTE"}
 
-        mission_id = f"M-WEB-{self.tick_count + 1}"
         mission = MissionAssignment(
             mission_id=mission_id,
             order_id=f"O-WEB-{self.tick_count + 1}",
             robot_id=robot_id,
             station_id=station_node,
             customer_node=self.customer_node,
-            battery_id="BAT-D2-01",
-            reservation_id="RSV-WEB-01",
-            compartment_id=f"{depot['id']}_SLOT_1",
+            battery_id=ticket.battery_id,
+            reservation_id=ticket.reservation_id,
+            compartment_id=ticket.compartment_id,
             require_battery_return=partner_flow,
             return_route=list(reversed(to_customer)) if partner_flow else [],
             route=to_station + to_customer[1:],
