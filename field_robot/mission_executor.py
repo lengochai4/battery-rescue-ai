@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from shared.enums import ErrorCode, MissionStatus, RobotStatus
 from shared.messages import (
+    BatteryReturnRequest,
     DeliveryConfirmation,
     DispatcherPort,
     PickupRequest,
@@ -54,11 +55,19 @@ ALLOWED_TRANSITIONS: dict[RobotStatus, set[RobotStatus]] = {
     RobotStatus.WAITING_FOR_ROUTE: {
         RobotStatus.MOVING_TO_STATION,
         RobotStatus.MOVING_TO_CUSTOMER,
+        RobotStatus.RETURNING_TO_STATION,
         RobotStatus.CANCELLED,
         RobotStatus.FAILED,
     },
     RobotStatus.DELIVERING: {
+        RobotStatus.RETURNING_TO_STATION,
         RobotStatus.COMPLETED,
+        RobotStatus.CANCELLED,
+        RobotStatus.FAILED,
+    },
+    RobotStatus.RETURNING_TO_STATION: {
+        RobotStatus.COMPLETED,
+        RobotStatus.BLOCKED,
         RobotStatus.CANCELLED,
         RobotStatus.FAILED,
     },
@@ -129,6 +138,8 @@ class MissionExecutor:
             return False, str(reason)
 
         confirmed_battery = resp.get("battery_id") or mission.battery_id
+        if resp.get("compartment_id") and not mission.compartment_id:
+            mission.compartment_id = str(resp["compartment_id"])
         robot.carried_battery_id = confirmed_battery
         mission.battery_id = confirmed_battery
         mission.status = MissionStatus.IN_PROGRESS
@@ -179,6 +190,38 @@ class MissionExecutor:
         if msg_id not in self._sent_deliveries:
             self._dispatcher.send_delivery_confirmation(confirmation.to_dict())
             self._sent_deliveries.add(msg_id)
+
+        if mission.require_battery_return:
+            robot.carried_battery_id = f"DEPLETED-{mission.battery_id or 'CUST'}"
+            transition_state(robot, RobotStatus.RETURNING_TO_STATION)
+            return True, None
+
+        robot.carried_battery_id = None
+        mission.status = MissionStatus.COMPLETED
+        transition_state(robot, RobotStatus.COMPLETED)
+        return True, None
+
+    def execute_battery_return(self, robot: Robot, mission: Mission) -> tuple[bool, Optional[str]]:
+        """Return customer's depleted battery into the reserved EMPTY compartment (R1->R4)."""
+        if robot.position != mission.station_id:
+            return False, f"Robot {robot.robot_id} not at station {mission.station_id}"
+
+        req = BatteryReturnRequest(
+            mission_id=mission.mission_id,
+            reservation_id=mission.reservation_id,
+            station_id=mission.station_id,
+            robot_id=robot.robot_id,
+            compartment_id=mission.compartment_id,
+            depleted_battery_id=robot.carried_battery_id,
+        )
+        return_fn = getattr(self._swap, "return_battery", None)
+        if return_fn is None:
+            return False, "SwapStationPort does not support return_battery"
+
+        resp: dict[str, Any] = return_fn(req.to_dict())
+        ok = bool(resp.get("success", resp.get("ok", False)))
+        if not ok:
+            return False, str(resp.get("reason") or resp.get("error_code") or "RETURN_REJECTED")
 
         robot.carried_battery_id = None
         mission.status = MissionStatus.COMPLETED

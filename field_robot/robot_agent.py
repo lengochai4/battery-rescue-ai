@@ -59,6 +59,7 @@ class FieldRobotAgent:
         self.current_mission: Optional[Mission] = None
         self._processed_message_ids: set[str] = set()
         self._pickup_completed: bool = False
+        self._delivery_completed: bool = False
 
     def assign_mission(self, mission_data: Union[dict[str, Any], MissionAssignment]) -> dict[str, Any]:
         """Validate and accept/reject a MissionAssignment from Dispatcher."""
@@ -112,9 +113,13 @@ class FieldRobotAgent:
             route_version=route_version,
             status=MissionStatus.ASSIGNED,
             reservation_id=data.get("reservation_id"),
+            compartment_id=data.get("compartment_id"),
+            require_battery_return=bool(data.get("require_battery_return", False)),
+            return_route=list(data.get("return_route", [])),
         )
         self.current_mission = mission
         self._pickup_completed = False
+        self._delivery_completed = False
         self.robot.current_mission_id = mission.mission_id
         self.robot.route_version = mission.route_version
         self.navigator.set_route(mission.route, robot=self.robot)
@@ -183,11 +188,12 @@ class FieldRobotAgent:
         self.navigator.set_route(new_route, robot=self.robot)
 
         if self.robot.status in (RobotStatus.BLOCKED, RobotStatus.WAITING_FOR_ROUTE):
-            target_state = (
-                RobotStatus.MOVING_TO_CUSTOMER
-                if self._pickup_completed
-                else RobotStatus.MOVING_TO_STATION
-            )
+            if self._delivery_completed:
+                target_state = RobotStatus.RETURNING_TO_STATION
+            elif self._pickup_completed:
+                target_state = RobotStatus.MOVING_TO_CUSTOMER
+            else:
+                target_state = RobotStatus.MOVING_TO_STATION
             transition_state(self.robot, target_state)
 
         self.telemetry.publish(self.robot)
@@ -234,6 +240,7 @@ class FieldRobotAgent:
             self.robot.current_route = []
             self.robot.current_node_index = 0
             self._pickup_completed = False
+            self._delivery_completed = False
             self.telemetry.publish(self.robot)
 
     def tick(self) -> RobotStatus:
@@ -270,7 +277,7 @@ class FieldRobotAgent:
 
         if self.robot.status == RobotStatus.MOVING_TO_CUSTOMER:
             if self.robot.position == self.current_mission.customer_node:
-                self.executor.execute_delivery(self.robot, self.current_mission)
+                self._finish_customer_delivery()
                 self.telemetry.publish(self.robot)
                 return self.robot.status
             if self.navigator.is_at_destination(self.robot):
@@ -292,11 +299,51 @@ class FieldRobotAgent:
                 self.robot.status == RobotStatus.MOVING_TO_CUSTOMER
                 and self.robot.position == self.current_mission.customer_node
             ):
-                self.executor.execute_delivery(self.robot, self.current_mission)
+                self._finish_customer_delivery()
+            self.telemetry.publish(self.robot)
+            return self.robot.status
+
+        if self.robot.status == RobotStatus.RETURNING_TO_STATION:
+            if self.robot.position == self.current_mission.station_id:
+                self.executor.execute_battery_return(self.robot, self.current_mission)
+                self.telemetry.publish(self.robot)
+                return self.robot.status
+            if self.navigator.is_at_destination(self.robot):
+                transition_state(self.robot, RobotStatus.BLOCKED)
+                transition_state(self.robot, RobotStatus.WAITING_FOR_ROUTE)
+                self.incident_handler.report_incident(
+                    robot=self.robot,
+                    mission_id=self.current_mission.mission_id,
+                    incident_type=IncidentType.OBSTACLE,
+                    severity=Severity.MEDIUM,
+                    description="Awaiting RouteUpdate to return depleted battery to station",
+                )
+                self.telemetry.publish(self.robot)
+                return self.robot.status
+
+            self._step_navigation()
+            if (
+                self.robot.status == RobotStatus.RETURNING_TO_STATION
+                and self.robot.position == self.current_mission.station_id
+            ):
+                self.executor.execute_battery_return(self.robot, self.current_mission)
             self.telemetry.publish(self.robot)
             return self.robot.status
 
         return self.robot.status
+
+    def _finish_customer_delivery(self) -> None:
+        assert self.current_mission is not None
+        ok_del, _ = self.executor.execute_delivery(self.robot, self.current_mission)
+        if ok_del and self.current_mission.require_battery_return:
+            self._delivery_completed = True
+            if self.current_mission.return_route:
+                valid, _ = self.navigator.validate_route(
+                    self.current_mission.return_route,
+                    start_node=self.robot.position,
+                )
+                if valid:
+                    self.navigator.set_route(self.current_mission.return_route, robot=self.robot)
 
     def _step_navigation(self) -> None:
         assert self.current_mission is not None

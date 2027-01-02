@@ -55,13 +55,16 @@ class InProcessSwapAdapter:
     def __init__(
         self,
         handler: Callable[[dict[str, Any]], dict[str, Any]],
+        return_handler: Optional[Callable[[dict[str, Any]], dict[str, Any]]] = None,
         retry_count: int = 3,
         retry_delay_seconds: float = 0.0,
     ) -> None:
         self._handler = handler
+        self._return_handler = return_handler
         self._retry_count = max(1, retry_count)
         self._retry_delay_seconds = max(0.0, retry_delay_seconds)
         self.requests: list[dict[str, Any]] = []
+        self.return_requests: list[dict[str, Any]] = []
 
     def request_pickup(self, request: dict[str, Any]) -> dict[str, Any]:
         """Send PickupRequest (without logging credential_ref) with bounded retries."""
@@ -84,3 +87,18 @@ class InProcessSwapAdapter:
                 if attempt < self._retry_count and self._retry_delay_seconds > 0:
                     time.sleep(self._retry_delay_seconds)
         raise RuntimeError(f"Pickup request failed after {self._retry_count} attempts: {last_error}")
+
+    def return_battery(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Send BatteryReturnRequest to Swap Station (partner return flow R1->R4)."""
+        self.return_requests.append(dict(request))
+        if self._return_handler is None:
+            return {
+                "mission_id": request.get("mission_id", ""),
+                "reservation_id": request.get("reservation_id"),
+                "station_id": request.get("station_id", ""),
+                "robot_id": request.get("robot_id", ""),
+                "compartment_id": request.get("compartment_id"),
+                "success": True,
+                "reason": None,
+            }
+        return self._return_handler(request)
