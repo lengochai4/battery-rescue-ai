@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import heapq
-from typing import Iterable, Optional
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable, Optional
 
 CITY_GRAPH: dict[str, dict[str, float]] = {
     "N01": {"N02": 2.0, "N04": 3.0},
@@ -51,5 +54,59 @@ def find_shortest_path(
             if new_cost < best_cost.get(neighbor, float("inf")):
                 best_cost[neighbor] = new_cost
                 heapq.heappush(queue, (new_cost, neighbor, path + [neighbor]))
-
     return None
+
+
+@dataclass
+class CityMapData:
+    """Structured map data loaded from core/map_data.json."""
+
+    graph: dict[str, dict[str, float]]
+    node_positions: dict[str, tuple[float, float]]
+    depots: list[dict[str, Any]]
+    robots: list[dict[str, Any]]
+    barriers: list[dict[str, Any]]
+    bounds: dict[str, float]
+    river: dict[str, Any] = field(default_factory=dict)
+    bridges: list[dict[str, Any]] = field(default_factory=list)
+    parks: list[dict[str, Any]] = field(default_factory=list)
+    roto_hq: dict[str, Any] = field(default_factory=dict)
+
+
+def load_map_data(map_path: str | Path = "core/map_data.json") -> CityMapData:
+    """Load real city graph, depots, robots, barriers, and landmarks from map_data.json."""
+    path = Path(map_path)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+
+    node_positions: dict[str, tuple[float, float]] = {}
+    graph: dict[str, dict[str, float]] = {}
+
+    for node in raw.get("graph", {}).get("nodes", []):
+        nid = str(node["id"])
+        node_positions[nid] = (float(node["x"]), float(node["y"]))
+        graph[nid] = {}
+
+    for edge in raw.get("graph", {}).get("edges", []):
+        u = str(edge["u"])
+        v = str(edge["v"])
+        length = float(edge["length"])
+        if u in graph and v in graph:
+            graph[u][v] = length
+            graph[v][u] = length
+
+    bounds = raw.get("world", {}).get(
+        "bounds", {"min_x": -120.0, "max_x": 120.0, "min_y": -120.0, "max_y": 120.0}
+    )
+
+    return CityMapData(
+        graph=graph,
+        node_positions=node_positions,
+        depots=list(raw.get("battery_depots", [])),
+        robots=list(raw.get("robots", [])),
+        barriers=list(raw.get("barriers", [])),
+        bounds={k: float(v) for k, v in bounds.items()},
+        river=dict(raw.get("river", {})),
+        bridges=list(raw.get("bridges", [])),
+        parks=list(raw.get("parks", [])),
+        roto_hq=dict(raw.get("roto_hq", {})),
+    )
