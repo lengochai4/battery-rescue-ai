@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kế hoạch thiết kế &amp; triển khai — Swap Station Agent</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0f4c81;
+      --accent: #0284c7;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --err-bg: #fee2e2;
+      --err-fg: #991b1b;
+      --info-bg: #e0f2fe;
+      --info-fg: #075985;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0b1f3a 0%, #0f4c81 55%, #0284c7 100%);
+      color: #ffffff;
+      padding: 36px 24px 30px;
+      border-bottom: 4px solid #38bdf8;
+    }
+    .hero-inner, .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      letter-spacing: -0.3px;
+    }
+    .hero p {
+      margin: 0;
+      color: #bae6fd;
+      font-size: 14.5px;
+    }
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .meta-chip {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12.5px;
+      color: #f8fafc;
+    }
+    .container {
+      padding: 24px;
+    }
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 22px;
+    }
+    .toc h2 { margin: 0 0 10px; font-size: 16px; color: var(--primary); }
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 6px 18px;
+      font-size: 14px;
+    }
+    .toc a { color: var(--accent); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    section.card h2 {
+      margin: 0 0 14px;
+      font-size: 19px;
+      color: var(--primary);
+      border-bottom: 2px solid #e0f2fe;
+      padding-bottom: 8px;
+    }
+    section.card h3 {
+      margin: 18px 0 8px;
+      font-size: 15.5px;
+      color: #1e293b;
+    }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+    li { margin-bottom: 4px; }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: #f0f9ff;
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+    .callout.warn {
+      border-left-color: #d97706;
+      background: #fffbeb;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      color: #1e293b;
+      font-weight: 600;
+    }
+    tr:nth-child(even) td { background: #fafcff; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .b-err { background: var(--err-bg); color: var(--err-fg); }
+    .b-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .mini-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fcfdff;
+    }
+    .mini-box h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--primary);
+    }
+
+    .flow-diagram {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      padding: 12px 0 32px;
+    }
+    @media print {
+      body { background: #ffffff; }
+      section.card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <h1>Kế hoạch thiết kế &amp; triển khai: Swap Station Agent</h1>
+      <p>Đặc tả kỹ thuật trước triển khai (Pre-Implementation Plan) — Lõi thuần Python &amp; Bộ giải CSP cho hệ thống Trạm Đổi Pin Bên Thứ 3</p>
+      <div class="meta-bar">
+        <span class="meta-chip">Dự án: battery_rescue_agent</span>
+        <span class="meta-chip">Nhánh Git: feat/swap-station-agent</span>
+        <span class="meta-chip">Phạm vi: Thuần Python (core/swap_station/)</span>
+        <span class="meta-chip">Bản đồ tham chiếu: 7 Trạm Pin &amp; 5 Robot (map_data.json)</span>
+        <span class="meta-chip">Trạng thái: Kế hoạch chuẩn bị triển khai</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="toc">
+      <h2>Mục lục kế hoạch</h2>
+      <ol>
+        <li><a href="#sec-scope">Phạm vi, mục tiêu &amp; thỏa thuận nghiệp vụ trạm pin</a></li>
+        <li><a href="#sec-arch">Cấu trúc thư mục &amp; trách nhiệm từng module</a></li>
+        <li><a href="#sec-flow">Ánh xạ chi tiết lưu đồ A → U &amp; luồng trả pin cạn</a></li>
+        <li><a href="#sec-models">Mô hình dữ liệu &amp; máy trạng thái (State Machine)</a></li>
+        <li><a href="#sec-csp">Đặc tả bài toán CSP (Bước H &amp; I)</a></li>
+        <li><a href="#sec-contracts">Giao diện hàm (API Contract) cho Dispatcher &amp; Robot Agent</a></li>
+        <li><a href="#sec-seed">Thiết kế dữ liệu kho mẫu cho 7 trạm (BATTERY_DEPOT_1..7)</a></li>
+        <li><a href="#sec-test">Kế hoạch kiểm thử đơn vị (Unit Test Matrix)</a></li>
+      </ol>
+    </nav>
+
+    <!-- 1. SCOPE -->
+    <section id="sec-scope" class="card">
+      <h2>1. Phạm vi, mục tiêu &amp; thỏa thuận nghiệp vụ trạm pin</h2>
+      <div class="grid-2">
+        <div class="mini-box">
+          <h4>Trong phạm vi (In-Scope)</h4>
+          <ul>
+            <li>Cài đặt đầy đủ lõi <strong>Swap Station Agent</strong> bằng thuần Python (chỉ dùng thư viện chuẩn Python, không phụ thuộc Webots hay Flask).</li>
+            <li>Đọc danh sách 7 trạm đối tác (<code>BATTERY_DEPOT_1..7</code>) cùng tọa độ <code>(x, y)</code> và <code>access_node</code> trực tiếp từ <code>core/map_data.json</code>.</li>
+            <li>Cài đặt trọn vẹn lưu đồ <code>A → U</code>, bộ giải <strong>CSP</strong> (ràng buộc cứng + Backtracking/Forward Checking + xếp hạng pin tối ưu).</li>
+            <li>Hỗ trợ thỏa thuận đối tác trạm pin bên thứ 3 (mô hình VinFast): cấp pin đầy → đóng ô về trạng thái <code>EMPTY</code> (giữ chỗ chờ trả pin) → robot trả đúng viên pin cạn sau khi cứu hộ xong → chuyển sang <code>CHARGING</code>.</li>
+            <li>Xây dựng bộ unit test phủ 100% nhánh rẽ và script CLI demo.</li>
+          </ul>
+        </div>
+        <div class="mini-box">
+          <h4>Ngoài phạm vi đợt này (Out-of-Scope)</h4>
+          <ul>
+            <li><strong>Không chỉnh sửa</strong> <code>webapp/</code> (Flask routes, HTML/CSS/Three.js). Việc nối 3 agent (Dispatcher + Robot + Swap Station) lên Web App sẽ làm chung sau khi cả nhóm hoàn thiện từng agent.</li>
+            <li><strong>Không cài đặt</strong> logic tìm đường (<code>core/pathfinding.py</code>) hay logic điều phối robot (<code>core/dispatcher.py</code>) — giữ nguyên hai file khung đó để tránh xung đột nhánh với thành viên khác.</li>
+            <li>Không yêu cầu cơ sở dữ liệu ngoài (lưu trạng thái kho trong bộ nhớ kèm hàm export/snapshot sang JSON để dễ tích hợp web về sau).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Thỏa thuận nghiệp vụ với trạm pin bên thứ 3 (VinFast-style Partner Agreement):</strong><br />
+        Robot cứu hộ không cần mang sẵn pin cạn khi xuất phát. Khi robot xác thực PIN thành công và lấy viên pin đầy ra khỏi ngăn tủ, tủ tự động đóng lại và chuyển ngăn sang trạng thái <code>EMPTY</code> (nhưng <strong>được đánh dấu giữ chỗ trả pin</strong> gắn với <code>reservation_id</code> / <code>robot_id</code>). Sau khi robot giao pin đầy cho xe khách và nhận lại cục pin hết điện, robot quay về trạm để trả đúng viên pin cạn vào ô <code>EMPTY</code> đó; ngăn tủ sẽ khóa lại và chuyển sang trạng thái <code>CHARGING</code> để nạp điện.
+      </div>
+    </section>
+
+    <!-- 2. ARCHITECTURE -->
+    <section id="sec-arch" class="card">
+      <h2>2. Cấu trúc thư mục &amp; trách nhiệm từng module</h2>
+      <pre><code>E:\battery_rescue_agent\
+├── core\
+│   ├── __init__.py                   # (Cập nhật nhẹ: export SwapStationAgent)
+│   ├── map_data.json                 # (Đọc nguyên bản — chứa 7 BATTERY_DEPOT_1..7)
+│   ├── graph.py                      # (Giữ nguyên)
+│   ├── pathfinding.py                # (Giữ nguyên khung)
+│   ├── dispatcher.py                 # (Giữ nguyên khung)
+│   └── swap_station\                 # [MỚI] Gói lõi Swap Station Agent (thuần Python)
+│       ├── __init__.py               # Export public API cho Dispatcher &amp; Robot Agent
+│       ├── models.py                 # Enums, Dataclasses, mã lỗi, cấu trúc trace
+│       ├── inventory.py              # Quản lý 7 trạm, kho ngăn pin, seed mặc định từ map_data.json
+│       ├── csp_solver.py             # Bộ giải CSP (Hard Constraints + Backtracking + Scoring)
+│       ├── agent.py                  # Lớp SwapStationAgent thực thi trọn vẹn luồng A → U + Return
+│       └── demo_cli.py               # Script minh họa 5 kịch bản qua terminal
+├── tests\
+│   └── test_swap_station_agent.py    # [MỚI] Unit tests (unittest) phủ mọi nhánh A → U
+└── docs\
+    ├── swap_station_plan.html        # [MỚI] Bản kế hoạch này (trước khi code)
+    └── swap_station_report.html      # [MỚI] Báo cáo thực tế (viết sau khi hoàn thành &amp; chạy test)</code></pre>
+    </section>
+
+    <!-- 3. FLOWCHART MAPPING -->
+    <section id="sec-flow" class="card">
+      <h2>3. Ánh xạ chi tiết lưu đồ A → U &amp; luồng trả pin cạn</h2>
+      <div class="flow-diagram">Pha 1-3 (Đặt chỗ):
+  [A] Receive Battery Request ──▶ [B] Find Suitable Station ──▶ [C] Check Battery Inventory
+        ▲                                                              │
+        │                                                       [D] Available Battery?
+        │                                                        ├── No  ──▶ [E] Search Other Stations ──▶ [F] Another Station?
+        │                                                        │              ▲                             ├── Yes ──▶ quay lại [C]
+        │                                                        │              │                             └── No  ──▶ [G] Return Unavailable
+        │                                                        └── Yes ──▶ [H] CSP: Check Constraints
+        │                                                                       ├── Fail (không viên nào thỏa) ──▶ quay về [E]
+        │                                                                       └── Pass ──▶ [I] Select Battery ID
+        │                                                                                    ──▶ [J] Create Reservation
+        │                                                                                    ──▶ [K] Lock Battery Compartment
+        │                                                                                    ──▶ [L] Generate Pickup PIN
+        │                                                                                    ──▶ [M] Send Reservation to Dispatcher
+
+Pha 4 (Bàn giao cho Robot):
+  [N] Receive Robot Pickup Request ──▶ [O] Verify PIN / Robot ID ──▶ [P] Valid?
+                                                                      ├── No  ──▶ [Q] Reject Pickup (tăng đếm sai / ghi log)
+                                                                      └── Yes ──▶ [R] Unlock Compartment
+                                                                                  ──▶ [S] Confirm Battery Pickup
+                                                                                  ──▶ [T] Update Inventory (Đóng ô → EMPTY, giữ chỗ trả pin)
+                                                                                  ──▶ [U] Finish
+
+Pha mở rộng theo thỏa thuận đối tác (Sau khi robot giao pin cho khách xong):
+  [R1] Receive Depleted Battery Return ──▶ [R2] Verify Reservation/Robot &amp; Reserved EMPTY Slot
+                                           ──▶ [R3] Deposit Depleted Battery into Exact Slot
+                                           ──▶ [R4] Close Slot &amp; Set Status = CHARGING</code></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:7%;">Node</th>
+            <th style="width:20%;">Tên bước trong sơ đồ</th>
+            <th style="width:24%;">Phương thức / Thành phần</th>
+            <th style="width:31%;">Xử lý chi tiết &amp; chuyển trạng thái</th>
+            <th style="width:18%;">Ngoại lệ / Edge case</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>A</code></td>
+            <td>Receive Battery Request</td>
+            <td><code>handle_battery_request(req)</code></td>
+            <td>Dọn các reservation quá hạn TTL trước, kiểm tra tính hợp lệ của <code>BatteryRequest</code> (<code>min_soc</code> trong 0..100, <code>robot_id</code> không rỗng), khởi tạo <code>flow_trace</code>.</td>
+            <td>Input không hợp lệ → trả lỗi <code>INVALID_REQUEST</code>.</td>
+          </tr>
+          <tr>
+            <td><code>B</code></td>
+            <td>Find Suitable Station</td>
+            <td><code>_rank_candidate_stations(req)</code></td>
+            <td>Xếp hạng các trạm trong <code>BATTERY_DEPOT_1..7</code>: ưu tiên <code>preferred_stations</code> nếu Dispatcher truyền vào, sau đó xếp theo khoảng cách Euclid từ <code>target_coords</code> (hoặc <code>robot_coords</code>).</td>
+            <td>Loại bỏ trạm nằm trong danh sách <code>excluded_stations</code> (nếu có).</td>
+          </tr>
+          <tr>
+            <td><code>C</code></td>
+            <td>Check Battery Inventory</td>
+            <td><code>inventory.get_available_slots(station_id)</code></td>
+            <td>Lọc các ngăn pin tại trạm hiện tại có <code>status == AVAILABLE</code> và có gắn đối tượng <code>Battery</code>.</td>
+            <td>Trạm đang bảo trì / offline → coi như 0 ngăn khả dụng.</td>
+          </tr>
+          <tr>
+            <td><code>D</code></td>
+            <td>Available Battery?</td>
+            <td>Nhánh kiểm tra trong vòng lặp trạm</td>
+            <td>Nếu có ≥ 1 ngăn <code>AVAILABLE</code> → đi tiếp sang <code>H</code>; ngược lại → sang <code>E</code>.</td>
+            <td>Trạm có pin nhưng toàn bộ đang <code>CHARGING</code> / <code>RESERVED_LOCKED</code> → nhánh <code>No</code>.</td>
+          </tr>
+          <tr>
+            <td><code>E, F</code></td>
+            <td>Search Other Stations / Another Station Available?</td>
+            <td>Vòng lặp ứng viên <code>candidate_stations</code></td>
+            <td>Chuyển con trỏ sang trạm kế tiếp chưa xét; nếu còn trạm → quay lại <code>C</code>; nếu hết → sang <code>G</code>.</td>
+            <td>Cũng được kích hoạt nếu bước <code>H</code> (CSP) loại hết toàn bộ pin ở trạm vừa xét.</td>
+          </tr>
+          <tr>
+            <td><code>G</code></td>
+            <td>Return Unavailable</td>
+            <td>Trả <code>ReservationResponse(ok=False)</code></td>
+            <td>Trả mã <code>NO_SUITABLE_BATTERY</code> kèm báo cáo tổng hợp lý do thất bại tại từng trạm đã duyệt.</td>
+            <td>Đảm bảo không làm thay đổi trạng thái bất kỳ ngăn pin nào.</td>
+          </tr>
+          <tr>
+            <td><code>H</code></td>
+            <td>CSP: Check Constraints</td>
+            <td><code>csp_solver.solve_single(...)</code></td>
+            <td>Kiểm tra 6 ràng buộc cứng (trạng thái, loại pin, SoC, SoH, nhiệt độ, AllDifferent) bằng Forward Checking &amp; ghi nhận <code>csp_trace</code> (đậu/rớt chi tiết).</td>
+            <td>Nếu 0 viên thỏa CSP → quay về <code>E</code> tìm trạm khác.</td>
+          </tr>
+          <tr>
+            <td><code>I</code></td>
+            <td>Select Battery ID</td>
+            <td><code>csp_solver.select_best_candidate(...)</code></td>
+            <td>Xếp hạng các viên pin hợp lệ theo bộ tiêu chí ưu tiên: <code>(SoC giảm dần, SoH giảm dần, nhiệt độ tăng dần, cycle_count tăng dần)</code>.</td>
+            <td>Chọn xác định (deterministic tie-break theo <code>compartment_id</code>).</td>
+          </tr>
+          <tr>
+            <td><code>J</code></td>
+            <td>Create Reservation</td>
+            <td><code>_create_reservation(...)</code></td>
+            <td>Tạo bản ghi <code>Reservation</code> với <code>reservation_id</code> duy nhất, mốc thời gian tạo &amp; hết hạn <code>expires_at</code>, trạng thái <code>ACTIVE</code>.</td>
+            <td>Dùng nguồn đồng hồ có thể inject (<code>clock</code>) để test TTL chính xác không cần <code>sleep</code>.</td>
+          </tr>
+          <tr>
+            <td><code>K</code></td>
+            <td>Lock Battery Compartment</td>
+            <td><code>inventory.lock_compartment(...)</code></td>
+            <td>Chuyển <code>Compartment.status</code>: <code>AVAILABLE → RESERVED_LOCKED</code> và gán <code>locked_by_reservation_id</code>.</td>
+            <td>Nếu ngăn bị khóa bởi tiến trình khác trước đó → raise/fail an toàn.</td>
+          </tr>
+          <tr>
+            <td><code>L</code></td>
+            <td>Generate Pickup PIN</td>
+            <td><code>_generate_pin()</code></td>
+            <td>Sinh mã PIN 6 chữ số ngẫu nhiên bằng <code>secrets.randbelow(1_000_000)</code> (định dạng <code>06d</code>), đặt <code>max_attempts = 3</code>.</td>
+            <td>Hỗ trợ so sánh an toàn bằng <code>hmac.compare_digest</code>.</td>
+          </tr>
+          <tr>
+            <td><code>M</code></td>
+            <td>Send Reservation to Dispatcher</td>
+            <td>Trả <code>ReservationResponse(ok=True, ticket=...)</code></td>
+            <td>Đóng gói <code>ReservationTicket</code> đầy đủ (<code>station_id</code>, <code>access_node</code>, <code>compartment_id</code>, <code>battery_id</code>, <code>pickup_pin</code>, <code>expires_at</code>) gửi về Dispatcher.</td>
+            <td>Hỗ trợ <code>to_dict()</code> thuần JSON sẵn sàng cho Web App sau này.</td>
+          </tr>
+          <tr>
+            <td><code>N</code></td>
+            <td>Receive Robot Pickup Request</td>
+            <td><code>handle_robot_pickup(pickup_req)</code></td>
+            <td>Dọn các reservation quá hạn TTL, nhận gói yêu cầu lấy pin từ Robot khi tới trạm.</td>
+            <td>Reservation hết hạn trước khi robot tới → tự nhả khóa về <code>AVAILABLE</code> và từ chối.</td>
+          </tr>
+          <tr>
+            <td><code>O, P</code></td>
+            <td>Verify PIN / Robot ID &amp; Valid?</td>
+            <td><code>_verify_pickup(...)</code></td>
+            <td>Kiểm tra tuần tự: tồn tại reservation → đang <code>ACTIVE</code> → chưa hết hạn → khớp <code>station_id</code> → khớp <code>robot_id</code> → khớp <code>pin_code</code>.</td>
+            <td>Phân biệt rõ mã lỗi cho từng nguyên nhân để dễ debug.</td>
+          </tr>
+          <tr>
+            <td><code>Q</code></td>
+            <td>Reject Pickup</td>
+            <td>Trả <code>PickupResponse(ok=False)</code></td>
+            <td>Từ chối mở tủ, tăng <code>failed_attempts</code>; nếu sai PIN đủ <code>max_attempts</code> (3 lần) → hủy reservation (<code>CANCELLED</code>) và nhả khóa ngăn về <code>AVAILABLE</code>.</td>
+            <td>Không mở ngăn tủ trong mọi trường hợp thất bại.</td>
+          </tr>
+          <tr>
+            <td><code>R</code></td>
+            <td>Unlock Compartment</td>
+            <td><code>inventory.unlock_compartment(...)</code></td>
+            <td>Chuyển ngăn tủ: <code>RESERVED_LOCKED → UNLOCKED</code>.</td>
+            <td>Ghi dấu bước mở khóa trong <code>flow_trace</code>.</td>
+          </tr>
+          <tr>
+            <td><code>S</code></td>
+            <td>Confirm Battery Pickup</td>
+            <td><code>_confirm_pickup(...)</code></td>
+            <td>Xác nhận robot đã rút viên pin đầy thành công; chuyển reservation sang <code>AWAITING_RETURN</code> (đã hoàn tất bàn giao pin đầy, đang chờ trả pin cạn).</td>
+            <td>Trả lại đối tượng <code>Battery</code> đã cấp trong <code>PickupResponse</code>.</td>
+          </tr>
+          <tr>
+            <td><code>T</code></td>
+            <td>Update Inventory</td>
+            <td><code>inventory.mark_slot_empty_for_return(...)</code></td>
+            <td>Tháo viên pin đầy khỏi ngăn, <strong>đóng cửa ô và đặt trạng thái <code>EMPTY</code></strong>, lưu <code>expected_return_reservation_id</code> và <code>expected_return_robot_id</code> để dành đúng ô này cho lượt trả pin cạn.</td>
+            <td>Đảm bảo ô <code>EMPTY</code> này không bị dùng nhầm làm ô sẵn có và không bị robot khác bỏ pin đè vào.</td>
+          </tr>
+          <tr>
+            <td><code>U</code></td>
+            <td>Finish</td>
+            <td>Trả <code>PickupResponse(ok=True)</code></td>
+            <td>Ghi log hoàn tất giao dịch lấy pin, trả đầy đủ thông tin pin đã bàn giao + <code>flow_trace</code>.</td>
+            <td>Kết thúc luồng chuẩn <code>A → U</code>.</td>
+          </tr>
+          <tr>
+            <td><code>R1–R4</code></td>
+            <td>Return Depleted Battery (Thỏa thuận đối tác)</td>
+            <td><code>handle_depleted_battery_return(return_req)</code></td>
+            <td>Sau khi robot cứu hộ khách xong và mang pin cạn quay lại: xác thực đúng <code>reservation_id</code> + <code>robot_id</code> + <code>station_id</code> + <code>compartment_id</code> đang ở trạng thái <code>EMPTY</code> → nhận pin cạn vào đúng ô đó → chuyển <code>EMPTY → CHARGING</code> và kết thúc reservation thành <code>COMPLETED</code>.</td>
+            <td>Từ chối nếu sai ô, sai robot, hoặc reservation chưa ở trạng thái <code>AWAITING_RETURN</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 4. MODELS & STATE MACHINE -->
+    <section id="sec-models" class="card">
+      <h2>4. Mô hình dữ liệu &amp; Máy trạng thái (State Machine)</h2>
+
+      <h3>4.1 Vòng đời ngăn tủ pin (<code>SlotStatus</code>)</h3>
+      <pre><code>AVAILABLE ──(K: Lock)──▶ RESERVED_LOCKED ──(R: Unlock)──▶ UNLOCKED ──(T: Pickup &amp; Close)──▶ EMPTY (awaiting return)
+    ▲                           │                                                                   │
+    │                           └──(Hết hạn TTL / Hủy / Sai PIN 3 lần)──────────────────┐           │ (R3-R4: Robot trả pin cạn)
+    │                                                                                    ▼           ▼
+    └────────────────────────(Sạc đầy lại: complete_charging)─────────────────────── CHARGING ◀──────┘
+                                                                                   (Pin cạn đang sạc)</code></pre>
+
+      <h3>4.2 Vòng đời đơn đặt chỗ (<code>ReservationStatus</code>)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Trạng thái</th>
+            <th>Ý nghĩa</th>
+            <th>Chuyển đổi hợp lệ tiếp theo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge b-info">ACTIVE</span></td>
+            <td>Đã khóa ngăn tủ &amp; phát hành mã PIN; đang chờ robot đến lấy pin đầy.</td>
+            <td><code>AWAITING_RETURN</code> (lấy pin thành công), <code>EXPIRED</code> (quá TTL), <code>CANCELLED</code> (hủy / sai PIN quá 3 lần).</td>
+          </tr>
+          <tr>
+            <td><span class="badge b-warn">AWAITING_RETURN</span></td>
+            <td>Robot đã lấy pin đầy thành công (hoàn tất bước <code>U</code>); ô tủ đang ở <code>EMPTY</code> chờ robot trả pin cạn sau khi cứu hộ khách.</td>
+            <td><code>COMPLETED</code> (robot đã trả pin cạn vào đúng ô <code>EMPTY</code>).</td>
+          </tr>
+          <tr>
+            <td><span class="badge b-ok">COMPLETED</span></td>
+            <td>Hoàn tất toàn bộ chu trình mượn pin đầy và trả pin cạn vào ngăn sạc.</td>
+            <td>Trạng thái kết thúc.</td>
+          </tr>
+          <tr>
+            <td><span class="badge b-err">EXPIRED</span> / <span class="badge b-err">CANCELLED</span></td>
+            <td>Hết thời gian giữ chỗ hoặc bị hủy/khóa do sai PIN quá giới hạn; ngăn pin đã được nhả lại về <code>AVAILABLE</code>.</td>
+            <td>Trạng thái kết thúc.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. CSP SPECIFICATION -->
+    <section id="sec-csp" class="card">
+      <h2>5. Đặc tả bài toán CSP (Bước H &amp; I)</h2>
+      <p>Bộ giải <code>core/swap_station/csp_solver.py</code> mô hình hóa việc phân bổ pin theo đúng chuẩn lý thuyết <strong>Constraint Satisfaction Problem</strong> (CSPs):</p>
+      <ul>
+        <li><strong>Tập biến (Variables)</strong>: <code>X = {x₁, x₂, ..., xₙ}</code> trong đó mỗi <code>xᵢ</code> ứng với một <code>BatteryRequest</code> cần gán vào một ngăn pin cụ thể <code>(station_id, compartment_id)</code>. (Hỗ trợ cả đơn yêu cầu <code>n = 1</code> cho luồng chuẩn lẫn đồng thời <code>n &gt; 1</code> khi nhiều robot cùng yêu cầu pin.)</li>
+        <li><strong>Miền giá trị (Domains)</strong>: <code>D(xᵢ)</code> là tập tất cả các <code>Compartment</code> thuộc trạm đang xét (hoặc liên trạm trong chế độ batch).</li>
+        <li><strong>6 Ràng buộc cứng (Hard Constraints — bắt buộc thỏa mãn 100%)</strong>:
+          <ol>
+            <li><code>C1_SLOT_AVAILABLE</code>: <code>slot.status == SlotStatus.AVAILABLE</code> và <code>slot.battery is not None</code>.</li>
+            <li><code>C2_TYPE_MATCH</code>: <code>slot.battery.battery_type == req.battery_type</code>.</li>
+            <li><code>C3_MIN_SOC</code>: <code>slot.battery.soc &gt;= req.min_soc</code> (mặc định ≥ 80.0%).</li>
+            <li><code>C4_MIN_SOH</code>: <code>slot.battery.soh &gt;= req.min_soh</code> (mặc định ≥ 80.0%).</li>
+            <li><code>C5_MAX_TEMP</code>: <code>slot.battery.temperature &lt;= req.max_temp</code> (mặc định ≤ 45.0°C).</li>
+            <li><code>C6_ALL_DIFFERENT</code>: <code>slot(xᵢ) != slot(xⱼ)</code> với mọi <code>i != j</code> (không gán trùng ngăn/pin cho 2 yêu cầu khác nhau).</li>
+          </ol>
+        </li>
+        <li><strong>Thuật toán giải</strong>:
+          <ul>
+            <li>Bước 1 (Node Consistency): lọc miền giá trị <code>D(xᵢ)</code> bằng các ràng buộc đơn ngôi <code>C1..C5</code>, đồng thời ghi lại chi tiết vào <code>CSPCheckResult</code> (viên pin nào đạt, viên nào bị loại bởi ràng buộc nào).</li>
+            <li>Bước 2 (Value Ordering — Bước <code>I</code>): sắp xếp các giá trị còn lại trong <code>D(xᵢ)</code> giảm dần theo chất lượng: <code>(soc, soh, -temperature, -cycle_count)</code>.</li>
+            <li>Bước 3 (Backtracking + MRV + Forward Checking): chọn biến có miền nhỏ nhất trước (Minimum Remaining Values), gán giá trị tốt nhất, loại giá trị đó khỏi miền các biến còn lại (<code>C6_ALL_DIFFERENT</code>), quay lui nếu gặp miền rỗng.</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 6. PUBLIC CONTRACTS -->
+    <section id="sec-contracts" class="card">
+      <h2>6. Giao diện hàm (API Contract) cho Dispatcher &amp; Robot Agent</h2>
+      <p>Các thành viên phụ trách <strong>Dispatcher Agent</strong> và <strong>Robot Agent</strong> chỉ cần import từ <code>core.swap_station</code> và gọi các phương thức chuẩn sau:</p>
+      <pre><code>from core.swap_station import (
+    SwapStationAgent,
+    BatteryRequest,
+    PickupRequest,
+    BatteryReturnRequest,
+    BatteryType,
+)
+
+# 1. Khởi tạo agent tự động nạp 7 trạm từ core/map_data.json
+agent = SwapStationAgent.from_map_json()
+
+# 2. Dispatcher gửi yêu cầu đặt pin (thực thi trọn vẹn luồng A → M)
+res = agent.handle_battery_request(
+    BatteryRequest(
+        request_id="REQ-001",
+        robot_id="ROBOT_1",
+        battery_type=BatteryType.LFP_48V,
+        min_soc=85.0,
+        target_coords=(28.0, 24.0),          # hoặc preferred_stations=["BATTERY_DEPOT_2", ...]
+        ttl_seconds=300,
+    )
+)
+# res.ok == True  -> res.ticket chứa: reservation_id, station_id, access_node, compartment_id, battery_id, pickup_pin
+# res.ok == False -> res.error_code == "NO_SUITABLE_BATTERY", res.flow_trace kết thúc tại "G"
+
+# 3. Robot đến trạm lấy pin đầy (thực thi trọn vẹn luồng N → U)
+pickup = agent.handle_robot_pickup(
+    PickupRequest(
+        reservation_id=res.ticket.reservation_id,
+        station_id=res.ticket.station_id,
+        robot_id="ROBOT_1",
+        pin_code=res.ticket.pickup_pin,
+    )
+)
+# pickup.ok == True  -> Ngăn tủ đóng lại với status = EMPTY (giữ chỗ chờ trả pin), trả pickup.battery
+# pickup.ok == False -> pickup.error_code trong {INVALID_PIN, ROBOT_MISMATCH, WRONG_STATION, EXPIRED, ...}
+
+# 4. Robot quay lại trả pin cạn sau khi cứu hộ khách xong (thỏa thuận đối tác R1 → R4)
+ret = agent.handle_depleted_battery_return(
+    BatteryReturnRequest(
+        reservation_id=res.ticket.reservation_id,
+        station_id=res.ticket.station_id,
+        robot_id="ROBOT_1",
+        compartment_id=res.ticket.compartment_id,
+        depleted_battery=customer_depleted_battery,
+    )
+)
+# ret.ok == True -> Ngăn chuyển EMPTY → CHARGING, reservation → COMPLETED</code></pre>
+
+      <h3>Bảng mã lỗi chuẩn hóa (dùng để debug &amp; giao tiếp giữa các Agent)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Mã lỗi (<code>error_code</code>)</th>
+            <th>Pha phát sinh</th>
+            <th>Nguyên nhân</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>INVALID_REQUEST</code></td><td>A</td><td>Tham số yêu cầu không hợp lệ (<code>min_soc</code> ngoài 0..100, thiếu <code>robot_id</code>, <code>ttl_seconds &lt;= 0</code>).</td></tr>
+          <tr><td><code>NO_SUITABLE_BATTERY</code></td><td>G</td><td>Đã duyệt hết toàn bộ trạm nhưng không có ngăn khả dụng nào thỏa CSP.</td></tr>
+          <tr><td><code>RESERVATION_NOT_FOUND</code></td><td>O → Q</td><td><code>reservation_id</code> không tồn tại trong hệ thống.</td></tr>
+          <tr><td><code>RESERVATION_NOT_ACTIVE</code></td><td>O → Q</td><td>Đơn đã được dùng (<code>AWAITING_RETURN</code> / <code>COMPLETED</code>) hoặc đã bị hủy (<code>CANCELLED</code>).</td></tr>
+          <tr><td><code>RESERVATION_EXPIRED</code></td><td>O → Q</td><td>Quá hạn TTL giữ chỗ; ngăn pin đã tự động mở khóa về <code>AVAILABLE</code>.</td></tr>
+          <tr><td><code>WRONG_STATION</code></td><td>O → Q</td><td>Robot gửi yêu cầu lấy/trả pin nhầm trạm.</td></tr>
+          <tr><td><code>ROBOT_MISMATCH</code></td><td>O → Q</td><td><code>robot_id</code> không khớp với robot được cấp phép trên đơn đặt chỗ.</td></tr>
+          <tr><td><code>INVALID_PIN</code></td><td>O → Q</td><td>Sai mã PIN (chưa vượt ngưỡng 3 lần).</td></tr>
+          <tr><td><code>PIN_MAX_ATTEMPTS_EXCEEDED</code></td><td>O → Q</td><td>Nhập sai PIN đủ 3 lần → tự động hủy đơn và giải phóng ngăn pin.</td></tr>
+          <tr><td><code>INVALID_RETURN_STATE</code></td><td>R2</td><td>Trả pin cạn khi đơn không ở trạng thái <code>AWAITING_RETURN</code> hoặc ngăn không phải <code>EMPTY</code> được giữ chỗ.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 7. SEED INVENTORY -->
+    <section id="sec-seed" class="card">
+      <h2>7. Thiết kế dữ liệu kho mẫu cho 7 trạm (<code>BATTERY_DEPOT_1..7</code>)</h2>
+      <p>Mỗi trạm pin nạp từ <code>core/map_data.json</code> được khởi tạo <strong>4 ngăn pin</strong> với hồ sơ thực tế, đa dạng loại pin (<code>LFP_48V</code>, <code>NMC_60V</code>, <code>NMC_72V</code>) và cố tình cài sẵn các trường hợp biên (pin đang sạc, pin nhiệt độ cao, SOH thấp, trạm hết pin đạt chuẩn) để dễ trình diễn luồng fallback <code>D=No / CSP fail → E → F → C</code>:</p>
+      <ul>
+        <li><code>BATTERY_DEPOT_1</code> (Tây Bắc): Có pin <code>LFP_48V</code> đầy (96%) &amp; 1 pin <code>NMC_60V</code> đang <code>CHARGING</code> (52%).</li>
+        <li><code>BATTERY_DEPOT_2</code> (Trung tâm Đông — cạnh RoTo HQ): Trạm bận rộn, có pin <code>LFP_48V</code> đầy (92%), 1 pin <code>NMC_60V</code> đầy (95%), 1 pin <code>LFP_48V</code> quá nhiệt (51°C — bị CSP loại!), 1 ngăn <code>EMPTY</code>.</li>
+        <li><code>BATTERY_DEPOT_3</code> (Tây Nam): Có pin <code>NMC_72V</code> đầy (98%) &amp; <code>LFP_48V</code> đầy (88%).</li>
+        <li><code>BATTERY_DEPOT_4</code> (Đông Nam): Có pin <code>LFP_48V</code> đầy (94%), <code>NMC_60V</code> SOH thấp (71% — bị CSP loại!), <code>NMC_72V</code> đầy (91%).</li>
+        <li><code>BATTERY_DEPOT_5</code> (Bắc Trung Tâm): Toàn bộ pin đang <code>CHARGING</code> hoặc <code>FAULTY</code> (dùng để test nhánh <code>D = No → E → F = Yes</code> chuyển trạm ngay lập tức).</li>
+        <li><code>BATTERY_DEPOT_6</code> (Đông Bắc): Đầy đủ cả 3 chuẩn pin với chất lượng cao (90%–99%).</li>
+        <li><code>BATTERY_DEPOT_7</code> (Nam Trung Tâm): Có pin <code>LFP_48V</code> (86%), <code>NMC_60V</code> (93%), <code>NMC_72V</code> đang sạc (40%).</li>
+      </ul>
+    </section>
+
+    <!-- 8. TEST PLAN -->
+    <section id="sec-test" class="card">
+      <h2>8. Kế hoạch kiểm thử đơn vị (<code>tests/test_swap_station_agent.py</code>)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Mã Test</th>
+            <th>Kịch bản kiểm thử</th>
+            <th>Nhánh Flowchart được phủ</th>
+            <th>Kết quả kỳ vọng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>T01</code></td>
+            <td>Luồng chuẩn hoàn chỉnh (Happy path)</td>
+            <td><code>A→B→C→D(Yes)→H→I→J→K→L→M→N→O→P(Yes)→R→S→T→U</code></td>
+            <td>Chọn đúng viên pin tối ưu, khóa ngăn, sinh PIN 6 số, xác thực hợp lệ, ngăn đóng về <code>EMPTY</code> giữ chỗ cho robot.</td>
+          </tr>
+          <tr>
+            <td><code>T02</code></td>
+            <td>Trạm ưu tiên hết pin khả dụng → tự động chuyển trạm kế tiếp</td>
+            <td><code>C→D(No)→E→F(Yes)→C→D(Yes)→...→M</code></td>
+            <td>Bỏ qua <code>BATTERY_DEPOT_5</code> (0 pin <code>AVAILABLE</code>), đặt thành công ở trạm kế tiếp.</td>
+          </tr>
+          <tr>
+            <td><code>T03</code></td>
+            <td>Trạm có pin <code>AVAILABLE</code> nhưng rớt ràng buộc CSP (nhiệt độ / SOH / SoC / loại pin) → fallback trạm khác</td>
+            <td><code>D(Yes)→H(Fail)→E→F(Yes)→C→H(Pass)→I</code></td>
+            <td><code>csp_trace</code> ghi đúng ràng buộc vi phạm, tự chuyển sang trạm có pin đạt chuẩn.</td>
+          </tr>
+          <tr>
+            <td><code>T04</code></td>
+            <td>Tất cả 7 trạm không có pin đạt chuẩn</td>
+            <td><code>D/H→E→F(No)→G</code></td>
+            <td>Trả <code>ok=False</code>, <code>error_code="NO_SUITABLE_BATTERY"</code>, không khóa nhầm ngăn nào.</td>
+          </tr>
+          <tr>
+            <td><code>T05</code></td>
+            <td>Xác thực thất bại: sai PIN, sai <code>robot_id</code>, sai <code>station_id</code></td>
+            <td><code>N→O→P(No)→Q</code></td>
+            <td>Từ chối mở tủ, trả mã lỗi đúng, ngăn vẫn ở <code>RESERVED_LOCKED</code> cho tới khi sai quá 3 lần thì hủy &amp; nhả khóa.</td>
+          </tr>
+          <tr>
+            <td><code>T06</code></td>
+            <td>Hết hạn TTL giữ chỗ trước khi robot đến trạm</td>
+            <td><code>N→O→P(No)→Q</code> (TTL expiry)</td>
+            <td>Tự động chuyển reservation sang <code>EXPIRED</code> và nhả ngăn từ <code>RESERVED_LOCKED</code> về <code>AVAILABLE</code>.</td>
+          </tr>
+          <tr>
+            <td><code>T07</code></td>
+            <td>Đặt chỗ liên tiếp / đa yêu cầu đồng thời (<code>AllDifferent</code>)</td>
+            <td><code>H (CSP Multi-Request)</code> + <code>K (Lock)</code></td>
+            <td>2 robot cùng yêu cầu tại 1 trạm chỉ còn 1 viên đạt chuẩn → không bao giờ gán trùng; robot 2 chuyển sang trạm kế tiếp.</td>
+          </tr>
+          <tr>
+            <td><code>T08</code></td>
+            <td>Luồng trả pin cạn vào đúng ô <code>EMPTY</code> (thỏa thuận đối tác)</td>
+            <td><code>T → R1 → R2 → R3 → R4</code></td>
+            <td>Robot đúng đơn trả pin cạn thành công → ô chuyển <code>EMPTY → CHARGING</code>, đơn thành <code>COMPLETED</code>; robot khác trả nhầm ô bị từ chối.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      Tài liệu kế hoạch trước triển khai — <strong>Swap Station Agent</strong> · Nhánh <code>feat/swap-station-agent</code> · Battery Rescue AI
+    </footer>
+  </main>
+</body>
+</html>
