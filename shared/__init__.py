@@ -10,6 +10,8 @@ from shared.enums import (
     Severity,
 )
 from shared.messages import (
+    BatteryReturnConfirmation,
+    BatteryReturnRequest,
     DeliveryConfirmation,
     DispatcherPort,
     IncidentReport,
@@ -36,6 +38,8 @@ __all__ = [
     "MissionStatus",
     "RobotStatus",
     "Severity",
+    "BatteryReturnConfirmation",
+    "BatteryReturnRequest",
     "DeliveryConfirmation",
     "DispatcherPort",
     "IncidentReport",

@@ -46,6 +46,9 @@ class Mission:
     route_version: int = 1
     status: MissionStatus = MissionStatus.ASSIGNED
     reservation_id: Optional[str] = None
+    compartment_id: Optional[str] = None
+    require_battery_return: bool = False
+    return_route: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -41,6 +41,9 @@ class MissionAssignment(BaseMessage):
     route: list[str] = field(default_factory=list)
     route_version: int = 1
     reservation_id: Optional[str] = None
+    compartment_id: Optional[str] = None
+    require_battery_return: bool = False
+    return_route: list[str] = field(default_factory=list)
     message_type: str = MessageType.MISSION_ASSIGNMENT.value
 
 
@@ -141,6 +144,29 @@ class DeliveryConfirmation(BaseMessage):
     success: bool = True
     delivered_at: str = field(default_factory=utc_now_iso)
     message_type: str = MessageType.DELIVERY_CONFIRMATION.value
+
+
+@dataclass
+class BatteryReturnRequest(BaseMessage):
+    mission_id: str = ""
+    reservation_id: Optional[str] = None
+    station_id: str = ""
+    robot_id: str = ""
+    compartment_id: Optional[str] = None
+    depleted_battery_id: Optional[str] = None
+    message_type: str = MessageType.BATTERY_RETURN_REQUEST.value
+
+
+@dataclass
+class BatteryReturnConfirmation(BaseMessage):
+    mission_id: str = ""
+    reservation_id: Optional[str] = None
+    station_id: str = ""
+    robot_id: str = ""
+    compartment_id: Optional[str] = None
+    success: bool = False
+    reason: Optional[str] = None
+    message_type: str = MessageType.BATTERY_RETURN_CONFIRMED.value
 
 
 @dataclass
